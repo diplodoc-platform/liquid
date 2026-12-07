@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.4](https://github.com/diplodoc-platform/liquid/compare/v1.5.3...v1.5.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update js-yaml to 4.3.2 ([a8ba952](https://github.com/diplodoc-platform/liquid/commit/a8ba95277927d4ade7a96d70617f7f1fe9bfd0a4))
+
 ## [1.5.3](https://github.com/diplodoc-platform/liquid/compare/v1.5.2...v1.5.3) (2026-08-06)
 
 
