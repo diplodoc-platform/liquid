@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.5](https://github.com/diplodoc-platform/liquid/compare/v1.5.4...v1.5.5) (2026-12-21)
+
+
+### Bug Fixes
+
+* restore exact registry metadata for locked dependencies ([d89b1bf](https://github.com/diplodoc-platform/liquid/commit/d89b1bf63879b24d3a54f1654183778b91ec0e0e))
+
 ## [1.5.4](https://github.com/diplodoc-platform/liquid/compare/v1.5.3...v1.5.4) (2026-12-21)
 
 
