@@ -7,6 +7,7 @@ export type FrontMatter = {
 };
 
 const SEP = '---';
+const FRONT_MATTER = /^\uFEFF?-{3,} *\r?\n([\s\S]+?)\r?\n-{3,}(?: *\r?\n|$)/;
 
 /**
  * Temporary workaround to enable parsing YAML metadata from potentially
@@ -27,18 +28,6 @@ const escapeLiquid = (content: string): string =>
 const unescapeLiquid = (escapedContent: string): string =>
     escapedContent.replace(/\(\({{/g, '{{').replace(/}}\)\)/g, '}}');
 
-const matchMetadata = (content: string) => {
-    const rx =
-        /^(?<open>\uFEFF?[-]{3,} *\r?\n)(?<meta>[\s\S]+?)(?<close>\r?\n[-]{3,}(?: *\r?\n|$))/;
-    const match = rx.exec(content);
-
-    if (!match) {
-        return null;
-    }
-
-    return match.groups as {open: string; meta: string; close: string};
-};
-
 /**
  * Extracts YAML front matter at the start of a document.
  * @param content Document text with an optional leading BOM.
@@ -50,11 +39,10 @@ export const extractFrontMatter = (
     content: string,
     options = {},
 ): [FrontMatter, string, string] => {
-    const matches = matchMetadata(content);
+    const match = FRONT_MATTER.exec(content);
 
-    if (matches) {
-        const {open, close, meta} = matches;
-        const rawMeta = open + meta + close;
+    if (match) {
+        const [rawMeta, meta] = match;
         const strippedContent = content.slice(rawMeta.length);
 
         const loadedData = load(escapeLiquid(meta), options) as FrontMatter;
