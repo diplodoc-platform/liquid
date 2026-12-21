@@ -69,6 +69,19 @@ describe('front matter extract/emplace utility function pair', () => {
         },
     );
 
+    it('extracts vcsPath after a leading BOM and includes the BOM in raw front matter', () => {
+        const raw = '\uFEFF---\nvcsPath: docs/rules.md\n---\n';
+        const body = '# Rules\n';
+
+        expect(extractFrontMatter(raw + body)).toEqual([{vcsPath: 'docs/rules.md'}, body, raw]);
+    });
+
+    it('preserves a leading BOM when there is no front matter', () => {
+        const content = '\uFEFF# Rules\n';
+
+        expect(extractFrontMatter(content)).toEqual([{}, content, '']);
+    });
+
     it('is able to handle YAML with unquoted substitution syntax', () => {
         const content = dedent`
         ---

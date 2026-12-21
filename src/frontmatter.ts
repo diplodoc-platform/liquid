@@ -28,7 +28,8 @@ const unescapeLiquid = (escapedContent: string): string =>
     escapedContent.replace(/\(\({{/g, '{{').replace(/}}\)\)/g, '}}');
 
 const matchMetadata = (content: string) => {
-    const rx = /^(?<open>[-]{3,} *\r?\n)(?<meta>[\s\S]+?)(?<close>\r?\n[-]{3,}(?: *\r?\n|$))/;
+    const rx =
+        /^(?<open>\uFEFF?[-]{3,} *\r?\n)(?<meta>[\s\S]+?)(?<close>\r?\n[-]{3,}(?: *\r?\n|$))/;
     const match = rx.exec(content);
 
     if (!match) {
@@ -38,6 +39,13 @@ const matchMetadata = (content: string) => {
     return match.groups as {open: string; meta: string; close: string};
 };
 
+/**
+ * Extracts YAML front matter at the start of a document.
+ * @param content Document text with an optional leading BOM.
+ * @param options Options passed to the YAML parser.
+ * @returns Parsed metadata, body and exact front matter prefix including the BOM.
+ * Without front matter the body is unchanged.
+ */
 export const extractFrontMatter = (
     content: string,
     options = {},
