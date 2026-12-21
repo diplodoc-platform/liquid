@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.4](https://github.com/diplodoc-platform/liquid/compare/v1.5.3...v1.5.4) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** update js-yaml to 4.3.2 ([a8ba952](https://github.com/diplodoc-platform/liquid/commit/a8ba95277927d4ade7a96d70617f7f1fe9bfd0a4))
+* recognize YAML front matter after a leading BOM ([671c9cc](https://github.com/diplodoc-platform/liquid/commit/671c9cc463053d79716a749fc8325ad339f2a5ff))
+
 ## [1.5.3](https://github.com/diplodoc-platform/liquid/compare/v1.5.2...v1.5.3) (2026-08-06)
 
 
