@@ -1,5 +1,8 @@
+import type {LoadOptions} from 'js-yaml';
+
 import {YAMLException, dump, load} from 'js-yaml';
 
+import {possibleFrontMatterLine} from './frontmatter-diagnostic';
 import {cloneDeepWith} from './utils/cloneDeepWith';
 
 export type FrontMatter = {
@@ -32,13 +35,14 @@ const unescapeLiquid = (escapedContent: string): string =>
 /**
  * Extracts YAML front matter at the start of a document.
  * @param content Document text with an optional leading BOM.
- * @param options Options passed to the YAML parser.
+ * @param options YAML parser options and an optional callback for likely malformed metadata.
+ * The callback receives the one-based document line of the syntax error.
  * @returns Parsed metadata, body and exact front matter prefix including the BOM.
  * Without front matter the body is unchanged.
  */
-export const extractFrontMatter = (
+export const extractFrontMatter = <T extends object>(
     content: string,
-    options = {},
+    options?: T & {onInvalidFrontMatter?: (line: number) => void},
 ): [FrontMatter, string, string] => {
     // Adjacent delimiters close an empty header before any thematic break in the body.
     const match = EMPTY_FRONT_MATTER.exec(content) ?? FRONT_MATTER.exec(content);
@@ -54,10 +58,16 @@ export const extractFrontMatter = (
 
     let data: unknown;
     try {
-        data = load(escapeLiquid(meta), options);
+        data = load(escapeLiquid(meta), options as LoadOptions);
     } catch (error) {
         // The CLI reports duplicate keys and retries with the JSON compatibility option.
         if (error instanceof YAMLException && error.reason !== 'duplicated mapping key') {
+            if (options?.onInvalidFrontMatter) {
+                const line = possibleFrontMatterLine(meta, error.mark?.line ?? 0);
+                if (line !== undefined) {
+                    options.onInvalidFrontMatter(line);
+                }
+            }
             return [{}, content, ''];
         }
         throw error;

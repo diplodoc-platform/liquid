@@ -160,7 +160,13 @@ export function liquidDocument(
     const normalizedInput = input.replace(/\r\n/g, '\n');
 
     // Extract frontmatter (returns [parsedObject, contentWithoutFrontmatter, rawFrontmatterString])
-    const [frontMatter, strippedContent, rawFrontmatter] = extractFrontMatter(normalizedInput);
+    const {path, logger} = this;
+    const [frontMatter, strippedContent, rawFrontmatter] = extractFrontMatter(normalizedInput, {
+        onInvalidFrontMatter: (line) =>
+            logger.info(
+                `[POSSIBLE_INVALID_FRONT_MATTER] ${path ? path + ':' : 'line '}${line} — This block looks like YAML front matter but contains a syntax error.`,
+            ),
+    });
 
     // Process frontmatter as an object (allows recursive processing of nested structures)
     const liquidedFrontMatter = liquidJson.call(this, frontMatter, vars);
