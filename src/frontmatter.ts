@@ -7,7 +7,8 @@ export type FrontMatter = {
 };
 
 const SEP = '---';
-const FRONT_MATTER = /^\uFEFF?-{3,} *\r?\n([\s\S]+?)\r?\n-{3,}(?: *\r?\n|$)/;
+const EMPTY_FRONT_MATTER = /^\uFEFF?-{3,} *\r?\n-{3,}(?: *\r?\n|$)/;
+const FRONT_MATTER = /^\uFEFF?-{3,} *\r?\n([\s\S]*?)\r?\n-{3,}(?: *\r?\n|$)/;
 
 /**
  * Temporary workaround to enable parsing YAML metadata from potentially
@@ -39,12 +40,19 @@ export const extractFrontMatter = (
     content: string,
     options = {},
 ): [FrontMatter, string, string] => {
-    const match = FRONT_MATTER.exec(content);
+    // Adjacent delimiters close an empty header before any thematic break in the body.
+    const match = EMPTY_FRONT_MATTER.exec(content) ?? FRONT_MATTER.exec(content);
 
     if (match) {
-        const [rawMeta, meta] = match;
-        const strippedContent = content.slice(rawMeta.length);
+        const [rawMeta, meta = ''] = match;
 
+        // A standalone emphasis line between two rules would be parsed as a YAML alias.
+        const text = meta.trim();
+        if (text.startsWith('*') && text.endsWith('*') && !text.includes('\n')) {
+            return [{}, content, ''];
+        }
+
+        const strippedContent = content.slice(rawMeta.length);
         const loadedData = load(escapeLiquid(meta), options) as FrontMatter;
 
         if (!loadedData) {

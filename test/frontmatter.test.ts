@@ -19,6 +19,40 @@ function liquidDocument(
 
 describe('front matter extract/emplace utility function pair', () => {
     it.each([
+        '---\n**Результаты внедрения**\n---',
+        '\uFEFF---\r\n**Results: deployment**\r\n---\r\n\r\nBody',
+        '---\n\n**Results**\n\n---\n',
+        '---\n*Results*\n---\n',
+    ])('keeps emphasized Markdown between thematic breaks %#', (input) => {
+        expect(extractFrontMatter(input)).toEqual([{}, input, '']);
+        expect(liquidDocument(input, {})).toBe(input.replace(/\r\n/g, '\n'));
+    });
+
+    it.each(['---\n---\n', '\uFEFF---\r\n---\r\n'])(
+        'ends empty front matter at the first closing delimiter %#',
+        (raw) => {
+            const body = '\n---\n**Results**\n---\n';
+
+            expect(extractFrontMatter(raw + body)).toEqual([{}, body, raw]);
+            expect(liquidDocument(raw + body, {})).toBe(body);
+        },
+    );
+
+    it('preserves trailing newlines in block scalars with the keep indicator', () => {
+        const input = '---\ntitle: |+\n  Results\n\n---\nBody';
+
+        expect(extractFrontMatter(input)[0]).toEqual({title: 'Results\n'});
+    });
+
+    it('still rejects malformed metadata and respects the duplicate key policy', () => {
+        const duplicate = '---\ntitle: first\ntitle: second\n---\nBody';
+
+        expect(() => extractFrontMatter('---\ntitle: [broken\n---\nBody')).toThrow();
+        expect(() => extractFrontMatter(duplicate)).toThrow('duplicated mapping key');
+        expect(extractFrontMatter(duplicate, {json: true})[0]).toEqual({title: 'second'});
+    });
+
+    it.each([
         dedent`
         ---
         prop: value
