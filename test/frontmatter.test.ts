@@ -1,7 +1,7 @@
 import type {LiquidSettings} from '../src/types';
 
 import dedent from 'ts-dedent';
-import {describe, it, expect} from 'vitest';
+import {describe, it, expect, vi} from 'vitest';
 
 import {composeFrontMatter, extractFrontMatter} from '../src/frontmatter';
 import {createContext, liquidDocument as liquid} from '../src';
@@ -18,6 +18,48 @@ function liquidDocument(
 }
 
 describe('front matter extract/emplace utility function pair', () => {
+    it.each([
+        ['title: [broken', 2],
+        ['\ndescription: "unfinished', 3],
+        ['custom: value\nother-key: [broken', 3],
+        ['metadata:\n  - name: test\n    content: [broken', 4],
+    ] as const)(
+        'reports a likely metadata error for %s without consuming the block',
+        (body, line) => {
+            const input = `\uFEFF---\r\n${body}\r\n---\r\nBody`;
+            const onInvalidFrontMatter = vi.fn();
+            expect(extractFrontMatter(input, {onInvalidFrontMatter})).toEqual([{}, input, '']);
+            expect(onInvalidFrontMatter).toHaveBeenCalledOnce();
+            expect(onInvalidFrontMatter).toHaveBeenCalledWith(line);
+        },
+    );
+
+    it('reports likely metadata errors through the document logger', () => {
+        const info = vi.fn();
+        const context = {...createContext({...logger(), info}), path: 'file.md'};
+        const input = '---\ntitle: [broken\n---\nBody';
+        expect(liquid.call(context, input, {})).toBe(input);
+        expect(info).toHaveBeenCalledOnce();
+        expect(info).toHaveBeenCalledWith(
+            '[POSSIBLE_INVALID_FRONT_MATTER] file.md:2 — This block looks like YAML front matter but contains a syntax error.',
+        );
+    });
+
+    it.each([
+        '**Results**',
+        '[link](url)',
+        '> Text',
+        '`code`',
+        'title: Valid',
+        'Text: [link](url)',
+        '```yaml\ntitle: [example\n```',
+        '**Heading**\ntitle: [example',
+    ])('does not diagnose ordinary Markdown or valid YAML: %s', (body) => {
+        const onInvalidFrontMatter = vi.fn();
+        extractFrontMatter(`---\n${body}\n---`, {onInvalidFrontMatter});
+        expect(onInvalidFrontMatter).not.toHaveBeenCalled();
+    });
+
     it.each([
         '---\n**Результаты внедрения**\n---',
         '\uFEFF---\r\n**Results: deployment**\r\n---\r\n\r\nBody',
