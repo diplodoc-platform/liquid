@@ -1,4 +1,4 @@
-import {dump, load} from 'js-yaml';
+import {YAMLException, dump, load} from 'js-yaml';
 
 import {cloneDeepWith} from './utils/cloneDeepWith';
 
@@ -43,32 +43,38 @@ export const extractFrontMatter = (
     // Adjacent delimiters close an empty header before any thematic break in the body.
     const match = EMPTY_FRONT_MATTER.exec(content) ?? FRONT_MATTER.exec(content);
 
-    if (match) {
-        const [rawMeta, meta = ''] = match;
-
-        // A standalone emphasis line between two rules would be parsed as a YAML alias.
-        const text = meta.trim();
-        if (text.startsWith('*') && text.endsWith('*') && !text.includes('\n')) {
-            return [{}, content, ''];
-        }
-
-        const strippedContent = content.slice(rawMeta.length);
-        const loadedData = load(escapeLiquid(meta), options) as FrontMatter;
-
-        if (!loadedData) {
-            return [{}, strippedContent, rawMeta];
-        }
-
-        return [
-            cloneDeepWith(loadedData, (v) =>
-                typeof v === 'string' ? unescapeLiquid(v) : undefined,
-            ),
-            strippedContent,
-            rawMeta,
-        ];
+    if (!match) {
+        return [{}, content, ''];
     }
 
-    return [{}, content, ''];
+    const [rawMeta, meta = ''] = match;
+    if (!meta.trim()) {
+        return [{}, content.slice(rawMeta.length), rawMeta];
+    }
+
+    let data: unknown;
+    try {
+        data = load(escapeLiquid(meta), options);
+    } catch (error) {
+        // The CLI reports duplicate keys and retries with the JSON compatibility option.
+        if (error instanceof YAMLException && error.reason !== 'duplicated mapping key') {
+            return [{}, content, ''];
+        }
+        throw error;
+    }
+
+    // Text, lists and dates are valid YAML, but only mappings are document metadata.
+    if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype) {
+        return [{}, content, ''];
+    }
+
+    return [
+        cloneDeepWith(data as FrontMatter, (v) =>
+            typeof v === 'string' ? unescapeLiquid(v) : undefined,
+        ),
+        content.slice(rawMeta.length),
+        rawMeta,
+    ];
 };
 
 export const composeFrontMatter = (frontMatter: FrontMatter, strippedContent = '') => {

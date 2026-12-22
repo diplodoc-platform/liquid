@@ -23,7 +23,17 @@ describe('front matter extract/emplace utility function pair', () => {
         '\uFEFF---\r\n**Results: deployment**\r\n---\r\n\r\nBody',
         '---\n\n**Results**\n\n---\n',
         '---\n*Results*\n---\n',
-    ])('keeps emphasized Markdown between thematic breaks %#', (input) => {
+        '---\n[Results](https://example.org)\n---\n',
+        '---\n> Results\n> More text\n---\n',
+        '---\n`code`\n---\n',
+        '---\n__Results__\n---\n',
+        '---\n- First\n- Second\n---\n',
+        '---\n# Results\n---\n',
+        '---\nfalse\n---\n',
+        '---\n0\n---\n',
+        '---\n2026-12-22\n---\n',
+        '---\ntitle: [broken\n---\nBody',
+    ])('preserves Markdown when the leading block is not a YAML mapping %#', (input) => {
         expect(extractFrontMatter(input)).toEqual([{}, input, '']);
         expect(liquidDocument(input, {})).toBe(input.replace(/\r\n/g, '\n'));
     });
@@ -44,10 +54,9 @@ describe('front matter extract/emplace utility function pair', () => {
         expect(extractFrontMatter(input)[0]).toEqual({title: 'Results\n'});
     });
 
-    it('still rejects malformed metadata and respects the duplicate key policy', () => {
+    it('respects the duplicate key policy', () => {
         const duplicate = '---\ntitle: first\ntitle: second\n---\nBody';
 
-        expect(() => extractFrontMatter('---\ntitle: [broken\n---\nBody')).toThrow();
         expect(() => extractFrontMatter(duplicate)).toThrow('duplicated mapping key');
         expect(extractFrontMatter(duplicate, {json: true})[0]).toEqual({title: 'second'});
     });
@@ -131,16 +140,23 @@ describe('front matter extract/emplace utility function pair', () => {
         expect(frontMatter).toMatchObject({prop: '{{ wouldbreak }}'});
     });
 
-    it('is able to handle YAML without props', () => {
+    it('preserves a Markdown heading that YAML treats as a comment', () => {
         const content = dedent`
         ---
         # comment 1
         ---
         `;
 
-        const [frontMatter] = extractFrontMatter(content);
+        expect(extractFrontMatter(content)).toEqual([{}, content, '']);
+    });
 
-        expect(frontMatter).toMatchObject({});
+    it('propagates errors from custom YAML listeners', () => {
+        const listener = () => {
+            throw new Error('listener failed');
+        };
+        expect(() => extractFrontMatter('---\ntitle: Results\n---', {listener})).toThrow(
+            'listener failed',
+        );
     });
 });
 
